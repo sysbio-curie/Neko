@@ -997,12 +997,14 @@ class Network:
         return
 
     @_record_state_operation
-    def connect_nodes(self, only_signed: bool = False, consensus_only: bool = False) -> None:
+    def connect_nodes(self, only_signed: bool = False, consensus_only: bool = False, *, loops: bool = False) -> None:
         """
-        Delegates to strategies.connect_nodes.
+        Connect current nodes, adding resource self-loops only if loops=True.
+
+        Existing self-loops are retained when loops=False.
         """
         from .strategies import connect_nodes
-        return connect_nodes(self, only_signed=only_signed, consensus_only=consensus_only)
+        return connect_nodes(self, only_signed=only_signed, consensus_only=consensus_only, loops=loops)
 
     @_record_state_operation
     def connect_subgroup(self, group, maxlen: int = 1, only_signed: bool = False, consensus: bool = False) -> None:
@@ -1101,9 +1103,10 @@ class Network:
                         *,
                         path_policy: Optional[PathPolicy] = None,
                         reuse_policy: Optional[ReusePolicy] = None,
+                        loops: bool = False,
                             ) -> None:
         """
-        Delegates to strategies.complete_connection.
+        Complete seed connections, optionally adding resource self-loops.
         """
         from .strategies import complete_connection
         return complete_connection(
@@ -1116,6 +1119,7 @@ class Network:
             connect_with_bias=connect_with_bias,
             path_policy=path_policy,
             reuse_policy=reuse_policy,
+            loops=loops,
             _warning_stacklevel=5,
         )
 

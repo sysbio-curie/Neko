@@ -22,6 +22,20 @@ print(net.nodes)
 print(net.edges)
 ```
 
+Self-loops are optional. Both `connect_nodes()` and `complete_connection()`
+default to `loops=False`; use `loops=True` to include resource-backed
+self-interactions such as `A → A`. Sign and consensus filters still apply.
+This option controls adding edges and does not remove existing self-loops.
+It does not exclude reciprocal edges: `A → B` and `B → A` remain two distinct
+directed interactions. In `complete_connection`, it controls induced closure,
+not cycles inside path searches.
+
+```python
+net.connect_nodes(loops=True)
+# Or include self-regulation during completion:
+net.complete_connection(maxlen=2, path_policy="all_shortest", loops=True)
+```
+
 `resources` defaults to OmniPath, so `Network(["EGFR", "KRAS", "MYC"])` loads
 the same data as the example above. Seeds are matched against the selected
 database: aliases are replaced by the database symbol (for example `FAK`

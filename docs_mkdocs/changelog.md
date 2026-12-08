@@ -9,6 +9,35 @@ developed backend rewrite.
 
 ---
 
+## [1.10.4] – 2026-12-08
+
+### Added
+
+- `connect_nodes()` and `complete_connection()` accept the keyword-only
+  `loops` option, defaulting to `False`. Set `loops=True` to include
+  resource-backed self-interactions during induced closure, including in
+  single-node networks. Sign and consensus filters still apply.
+- An offline before/after comparison script, `scripts/compare_self_loops.py`,
+  renders repository test fixtures and clearly labeled synthetic loop controls
+  as a gallery with PNG/SVG graphs and edge tables.
+
+### Fixed
+
+- Atopo construction with `loops=False` removes disallowed self-loop edges
+  rather than deleting their nodes and other interactions. The loop choice
+  also applies to the complete strategy when no outputs are supplied.
+- Reciprocal interactions remain distinct directed edges, with regression
+  coverage across connection policies, loop settings and repeated closure.
+
+### Compatibility
+
+- Default closure and completion still skip adding self-loops. Their
+  `loops=False` setting does not delete existing self-loops or exclude
+  reciprocal edges. It does not change cycles inside path searches.
+- Radial construction and Atopo retain `loops=False` as their default.
+
+---
+
 ## [1.10.3] – 2026-10-28
 
 ### Added

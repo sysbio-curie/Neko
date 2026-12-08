@@ -55,14 +55,12 @@ def _remove_nodes(network, nodes: pd.DataFrame) -> bool:
 
 
 @construction_operation
-def connect_nodes(network, only_signed: bool = False, consensus_only: bool = False) -> None:
+def connect_nodes(network, only_signed: bool = False, consensus_only: bool = False, *, loops: bool = False) -> None:
     """
-    Basic node connections. Adds all interactions found in the resources database.
-    """
-    if len(network.nodes) == 1:
-        print("Number of node insufficient to create connection")
-        return
+    Add resource interactions between current nodes; opt into self-loops.
 
+    ``loops=False`` skips adding self-loop edges. Existing edges are retained.
+    """
     interactions = []
     effective_parameters(network, selected_nodes=network.nodes["Uniprot"].tolist())
 
@@ -74,6 +72,10 @@ def connect_nodes(network, only_signed: bool = False, consensus_only: bool = Fal
         ):
             interactions.append(interaction)
             inclusion(network, node1, node2, {"kind": "induced_subgraph"})
+
+    if loops:
+        for node in network.nodes["Uniprot"]:
+            select_edge_if_present_and_signed(node, node)
 
     for node1, node2 in combinations(network.nodes["Uniprot"], 2):
         select_edge_if_present_and_signed(node1, node2)
@@ -360,8 +362,16 @@ def connect_network_radially(network, max_len: int = 1, direction: Literal['OUT'
 @construction_operation
 def connect_as_atopo(network, strategy: Literal['radial', 'complete', None] = None, max_len: int = 1, loops: bool = False, outputs=None, only_signed: bool = True, consensus: bool = False) -> None:
     """
-    Connect all nodes of a network in a topological manner.
+    Connect nodes topologically, excluding self-loop edges unless loops is True.
     """
+    def remove_disallowed_self_loops():
+        if not loops:
+            self_loops = network.edges.loc[
+                network.edges['source'] == network.edges['target'], 'source',
+            ].unique()
+            for node in self_loops:
+                network.remove_edge(node, node)
+
     initial_nodes = [
         identifier
         for node in network.initial_nodes
@@ -378,7 +388,9 @@ def connect_as_atopo(network, strategy: Literal['radial', 'complete', None] = No
             reuse_policy="discovered_paths",
             only_signed=only_signed,
             consensus=consensus,
+            loops=loops,
         )
+    remove_disallowed_self_loops()
     starting_nodes = set(_node_identifiers(network.nodes).dropna())
     if outputs is None:
         return
@@ -409,12 +421,11 @@ def connect_as_atopo(network, strategy: Literal['radial', 'complete', None] = No
     depth = 1
     while not is_connected(network):
         connect_to_upstream_nodes(network, outputs_uniprot, depth=depth, rank=len(outputs_uniprot), only_signed=only_signed, consensus=consensus)
+        remove_disallowed_self_loops()
         new_nodes = set(network.nodes["Uniprot"].tolist()) - starting_nodes
         new_nodes = new_nodes - set(outputs_uniprot)
         for node in new_nodes:
             if node not in network.edges["target"].unique():
-                network.remove_node(node)
-            if not loops and any((network.edges['source'] == node) & (network.edges['target'] == node)):
                 network.remove_node(node)
         if depth == 4:
             print("Current depth is 4, stopping the process")
@@ -449,6 +460,7 @@ def complete_connection(network,
                         *,
                         path_policy: Optional[PathPolicy] = None,
                         reuse_policy: Optional[ReusePolicy] = None,
+                        loops: bool = False,
                         _warning_stacklevel: int = 3,
                         ) -> None:
     """
@@ -460,6 +472,10 @@ def complete_connection(network,
     resource subgraph over selected nodes. Legacy ``algorithm``, ``minimal``,
     and ``connect_with_bias`` arguments remain temporarily supported through a
     visible migration warning.
+
+    ``loops=True`` includes resource self-loops in induced closure. The default
+    skips adding them; neither option removes existing edges or enables cycles
+    inside the selected simple paths.
     """
     resolved = resolve_connection_policies(
         maxlen=maxlen,
@@ -472,7 +488,8 @@ def complete_connection(network,
     )
 
     effective_parameters(network, maxlen=resolved.maxlen,
-                         path_policy=resolved.path_policy, reuse_policy=resolved.reuse_policy)
+                         path_policy=resolved.path_policy, reuse_policy=resolved.reuse_policy,
+                         loops=loops)
     context = getattr(network, "_transition_context", None)
     if context and context["stack"]:
         for legacy in ("algorithm", "minimal", "connect_with_bias"):
@@ -536,6 +553,7 @@ def complete_connection(network,
                     network,
                     only_signed=only_signed,
                     consensus_only=consensus,
+                    loops=loops,
                 )
             if resolved.reuse_policy != "none":
                 working_graph = Connections(network.edges)
@@ -544,6 +562,7 @@ def complete_connection(network,
         network,
         only_signed=only_signed,
         consensus_only=consensus,
+        loops=loops,
     )
     network.edges = unique_edges(network.edges)
     return

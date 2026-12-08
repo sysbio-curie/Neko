@@ -25,7 +25,9 @@ developed backend rewrite.
 
 - Atopo construction with `loops=False` removes disallowed self-loop edges
   rather than deleting their nodes and other interactions. The loop choice
-  also applies to the complete strategy when no outputs are supplied.
+  also applies to the complete strategy when no outputs are supplied. Cleanup
+  uses stored edge identifiers, preserving correct behavior for symbol-backed
+  resources without translating endpoints to different accessions.
 - Reciprocal interactions remain distinct directed edges, with regression
   coverage across connection policies, loop settings and repeated closure.
 

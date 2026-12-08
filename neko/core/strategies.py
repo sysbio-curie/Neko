@@ -366,11 +366,12 @@ def connect_as_atopo(network, strategy: Literal['radial', 'complete', None] = No
     """
     def remove_disallowed_self_loops():
         if not loops:
-            self_loops = network.edges.loc[
-                network.edges['source'] == network.edges['target'], 'source',
-            ].unique()
-            for node in self_loops:
-                network.remove_edge(node, node)
+            self_loops = network.edges['source'] == network.edges['target']
+            if self_loops.any():
+                # Stored endpoints may be gene symbols rather than accessions.
+                # Do not translate them again through remove_edge().
+                network.edges = network.edges.loc[~self_loops].reset_index(drop=True)
+                network.sync_edges_from_df()
 
     initial_nodes = [
         identifier

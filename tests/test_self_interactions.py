@@ -110,3 +110,28 @@ def test_atopo_keeps_other_interactions_of_self_regulating_node(make_network, lo
     assert 'C' in set(network.nodes.Uniprot)
     assert edge_pairs(network) == expected
     assert len(network.edges_as_objects()) == len(expected)
+
+
+@pytest.mark.parametrize('loops', [False, True])
+@pytest.mark.parametrize('strategy', [None, 'radial', 'complete'])
+def test_atopo_loop_cleanup_preserves_symbol_backed_identifiers(
+        make_network, monkeypatch, loops, strategy):
+    aliases = {'EGFR': 'P00533', 'KRAS': 'P01116'}
+    monkeypatch.setattr(identifier_mapping, 'to_uniprot', lambda node: aliases.get(node, node))
+    monkeypatch.setattr(
+        network_module, 'mapping_node_identifier',
+        lambda node: [None, node, aliases.get(node, node)],
+    )
+    network = make_network(
+        nodes=('EGFR', 'KRAS'),
+        pairs=(('EGFR', 'EGFR'), ('EGFR', 'KRAS'), ('KRAS', 'EGFR')),
+    )
+    network.connect_nodes(loops=True)
+    assert set(network.nodes.Uniprot) == {'EGFR', 'KRAS'}
+    network.connect_as_atopo(strategy=strategy, loops=loops)
+    expected = {('EGFR', 'KRAS'), ('KRAS', 'EGFR')}
+    if loops:
+        expected.add(('EGFR', 'EGFR'))
+    assert edge_pairs(network) == expected
+    assert {(edge.source, edge.target) for edge in network.edges_as_objects()} == expected
+    assert edge_pairs(network._states[network.current_state_id]) == expected

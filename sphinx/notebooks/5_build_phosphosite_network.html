@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Build network based on kinase-phosphosite interactions &mdash; neko  documentation</title>
+  <title>Build phosphosite networks with PSP and PhosphoSIGNOR &mdash; neko  documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css" />
@@ -58,11 +58,17 @@
 <li class="toctree-l1"><a class="reference internal" href="2_add_resources.html">Build network using user-defined resources</a></li>
 <li class="toctree-l1"><a class="reference internal" href="3_stepwise_connection.html">Stepwise connection: a focus on the INE algorithm</a></li>
 <li class="toctree-l1"><a class="reference internal" href="4_Connect_upstream.html">Connect to upstream components</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Build network based on kinase-phosphosite interactions</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#1.-Specify-kinase-substrate-interaction-file-and-phosphosite-effect-annotation">1. Specify kinase-substrate interaction file and phosphosite effect annotation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#2.-Add-interactions-as-a-resource-database">2. Add interactions as a resource database</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#3.-Define-a-set-of-phosphosites-we-are-interested-in">3. Define a set of phosphosites we are interested in</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#4.-Build-network">4. Build network</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Build phosphosite networks with PSP and PhosphoSIGNOR</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#1.-Load-the-PSP-resource">1. Load the PSP resource</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#2.-Load-PhosphoSIGNOR-in-the-same-representation">2. Load PhosphoSIGNOR in the same representation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#3.-Select-the-same-biological-scope">3. Select the same biological scope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#4.-Compare-the-two-networks">4. Compare the two networks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#5.-Combine-evidence-explicitly">5. Combine evidence explicitly</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#Inspect-the-evidence-behind-an-edge">Inspect the evidence behind an edge</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6.-Export-candidate-Boolean-rules">6. Export candidate Boolean rules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#7.-Extend-the-phosphosite-seeded-workflow">7. Extend the phosphosite-seeded workflow</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="6_ontology.html">Connect to downstream Gene Ontology terms.</a></li>
@@ -86,7 +92,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="../contents.html" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Build network based on kinase-phosphosite interactions</li>
+      <li class="breadcrumb-item active">Build phosphosite networks with PSP and PhosphoSIGNOR</li>
       <li class="wy-breadcrumbs-aside">
               <a href="https://github.com/sysbio-curie/neko/blob/main/docs/notebooks/5_build_phosphosite_network.ipynb" class="fa fa-github"> Edit on GitHub</a>
       </li>
@@ -96,131 +102,280 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="Build-network-based-on-kinase-phosphosite-interactions">
-<h1>Build network based on kinase-phosphosite interactions<a class="headerlink" href="#Build-network-based-on-kinase-phosphosite-interactions" title="Link to this heading"></a></h1>
-<p>This notebook provides the code to create a network based on kinase-substrate interactions and the annotated effect of phosphorylation (based on PhosphositePlus) on the activity of the substrate.</p>
-<div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
-</pre></div>
-</div>
-<div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="o">%%time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neko.core.network</span><span class="w"> </span><span class="kn">import</span> <span class="n">Network</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neko._visual.visualize_network</span><span class="w"> </span><span class="kn">import</span> <span class="n">NetworkVisualizer</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neko.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Universe</span><span class="p">,</span> <span class="n">phosphosite</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neko._annotations.gene_ontology</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ontology</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">omnipath</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">op</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-</pre></div>
-</div>
-</div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area docutils container">
-<div class="highlight"><pre>
-CPU times: user 3.53 s, sys: 835 ms, total: 4.37 s
-Wall time: 4.28 s
-</pre></div></div>
-</div>
-<section id="1.-Specify-kinase-substrate-interaction-file-and-phosphosite-effect-annotation">
-<h2>1. Specify kinase-substrate interaction file and phosphosite effect annotation<a class="headerlink" href="#1.-Specify-kinase-substrate-interaction-file-and-phosphosite-effect-annotation" title="Link to this heading"></a></h2>
-<p>In this example, both files we utilize are from PhosphositePlus.</p>
-</section>
-<section id="2.-Add-interactions-as-a-resource-database">
-<h2>2. Add interactions as a resource database<a class="headerlink" href="#2.-Add-interactions-as-a-resource-database" title="Link to this heading"></a></h2>
-<p>The <em>process_psp_interactions</em> function parses the provided files to create an interaction database in the Omnipath format.</p>
-<div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
-</pre></div>
-</div>
-<div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">resources</span> <span class="o">=</span> <span class="n">phosphosite</span><span class="p">()</span>
-</pre></div>
-</div>
-</div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/mruscone/Desktop/github/Neko/test_env/lib/python3.12/site-packages/neko/inputs/_db/_misc.py:21: FutureWarning: Downcasting behavior in `replace` is deprecated and will be removed in a future version. To retain the old behavior, explicitly call `result.infer_objects(copy=False)`. To opt-in to the future behavior, set `pd.set_option(&#39;future.no_silent_downcasting&#39;, True)`
-  df[col] = df[col].replace(mappings)
-/home/mruscone/Desktop/github/Neko/test_env/lib/python3.12/site-packages/neko/inputs/_db/_misc.py:21: FutureWarning: Downcasting behavior in `replace` is deprecated and will be removed in a future version. To retain the old behavior, explicitly call `result.infer_objects(copy=False)`. To opt-in to the future behavior, set `pd.set_option(&#39;future.no_silent_downcasting&#39;, True)`
-  df[col] = df[col].replace(mappings)
-</pre></div></div>
-</div>
-</section>
-<section id="3.-Define-a-set-of-phosphosites-we-are-interested-in">
-<h2>3. Define a set of phosphosites we are interested in<a class="headerlink" href="#3.-Define-a-set-of-phosphosites-we-are-interested-in" title="Link to this heading"></a></h2>
+  <section id="Build-phosphosite-networks-with-PSP-and-PhosphoSIGNOR">
+<h1>Build phosphosite networks with PSP and PhosphoSIGNOR<a class="headerlink" href="#Build-phosphosite-networks-with-PSP-and-PhosphoSIGNOR" title="Link to this heading"></a></h1>
+<p>Compare PhosphoSitePlus (PSP) and PhosphoSIGNOR on the same small cell-cycle example, then combine their evidence using NeKo’s resource architecture.</p>
+<p>A node such as <code class="docutils literal notranslate"><span class="pre">CDK1_Y15</span></code> represents the <strong>phosphorylated state</strong> of that site:</p>
+<ul class="simple">
+<li><p>Kinase → site is positive: the kinase adds phosphate.</p></li>
+<li><p>Phosphatase → site is negative: the phosphatase removes phosphate.</p></li>
+<li><p>Site → protein describes the functional consequence of phosphorylation; it can be positive, negative, unknown, or conflicting.</p></li>
+</ul>
+<p>PSP and PhosphoSIGNOR provide complementary coverage. An observed phosphorylation event does not, by itself, establish whether the substrate is activated or inhibited.</p>
+<p>Data are loaded through NeKo’s automatic providers. The first run needs internet access; SIGNOR uses NeKo’s managed cache. Graphs require the Graphviz executable as well as its Python package. Results can change as the source databases are updated.</p>
 <div class="nbinput nblast docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">genes</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;AKT1S1_T246&#39;</span><span class="p">,</span> <span class="s1">&#39;GSK3B_S9&#39;</span><span class="p">,</span> <span class="s1">&#39;AKT1_S473&#39;</span><span class="p">,</span> <span class="s1">&#39;HSPB1_S78&#39;</span><span class="p">,</span> <span class="s1">&#39;HSPB1_S82&#39;</span><span class="p">,</span> <span class="s1">&#39;MAPK14_T180&#39;</span><span class="p">,</span> <span class="s1">&#39;MAPK14_Y182&#39;</span><span class="p">,</span> <span class="s1">&#39;MAP2K1_S218&#39;</span><span class="p">,</span> <span class="s1">&#39;MAP2K1_S222&#39;</span><span class="p">,</span> <span class="s1">&#39;RPS6KA1_S380&#39;</span><span class="p">,</span> <span class="s1">&#39;MTOR_S2448&#39;</span><span class="p">,</span> <span class="s1">&#39;JUN_S63&#39;</span><span class="p">,</span> <span class="s1">&#39;MAPK3_T202&#39;</span><span class="p">,</span> <span class="s1">&#39;MAPK3_Y204&#39;</span><span class="p">]</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">display</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">neko.core.network</span><span class="w"> </span><span class="kn">import</span> <span class="n">Network</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neko.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Universe</span><span class="p">,</span> <span class="n">phosphosite</span><span class="p">,</span> <span class="n">phosphosignor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neko._visual.visualize_network</span><span class="w"> </span><span class="kn">import</span> <span class="n">NetworkVisualizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neko._outputs.exports</span><span class="w"> </span><span class="kn">import</span> <span class="n">Exports</span>
+</pre></div>
+</div>
+</div>
+</div>
+<section id="1.-Load-the-PSP-resource">
+<h2>1. Load the PSP resource<a class="headerlink" href="#1.-Load-the-PSP-resource" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">phosphosite()</span></code> automatically loads the kinase–substrate and regulatory-site datasets. No manual download or local dataset path is needed.</p>
+<p>Kinase → site edges are positive even when phosphorylation inhibits the substrate. Missing activity consequences remain unsigned, and opposing annotations remain bimodal.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">psp_resource</span> <span class="o">=</span> <span class="n">phosphosite</span><span class="p">(</span><span class="n">organism</span><span class="o">=</span><span class="s2">&quot;human&quot;</span><span class="p">)</span>
+<span class="n">psp_resource</span><span class="o">.</span><span class="n">interactions</span><span class="p">[</span>
+    <span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;is_stimulation&quot;</span><span class="p">,</span> <span class="s2">&quot;is_inhibition&quot;</span><span class="p">,</span> <span class="s2">&quot;references&quot;</span><span class="p">]</span>
+<span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 </div>
 </section>
-<section id="4.-Build-network">
-<h2>4. Build network<a class="headerlink" href="#4.-Build-network" title="Link to this heading"></a></h2>
-<div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+<section id="2.-Load-PhosphoSIGNOR-in-the-same-representation">
+<h2>2. Load PhosphoSIGNOR in the same representation<a class="headerlink" href="#2.-Load-PhosphoSIGNOR-in-the-same-representation" title="Link to this heading"></a></h2>
+<p>PhosphoSIGNOR defaults to a protein-level activity view with UniProt endpoints. Here we explicitly select <strong>phosphosite states</strong> and <strong>gene symbols</strong> to match PSP’s endpoint naming.</p>
+<p><code class="docutils literal notranslate"><span class="pre">effect_scope=&quot;activity&quot;</span></code> selects activity consequences rather than treating changes in abundance or stability as changes in activity. Original SIGNOR qualifiers remain in the evidence metadata. This filtered view can omit events present in the full database, including events with unspecified or quantity-related effects. Optional PhosphoSIGNOR scores are not needed to assign signs.</p>
+<p>Matching gene/site names is a candidate alignment: inspect accessions, isoforms, residue numbering, species and experimental context before using a merged network as a biological model. NeKo does not automatically reconcile those differences.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="o">%%time</span>
-<span class="n">new_net1</span> <span class="o">=</span> <span class="n">Network</span><span class="p">(</span><span class="n">genes</span><span class="p">,</span> <span class="n">resources</span><span class="o">=</span><span class="n">resources</span><span class="o">.</span><span class="n">interactions</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">signor_resource</span> <span class="o">=</span> <span class="n">phosphosignor</span><span class="p">(</span>
+    <span class="n">representation</span><span class="o">=</span><span class="s2">&quot;phosphosite&quot;</span><span class="p">,</span>
+    <span class="n">identifiers</span><span class="o">=</span><span class="s2">&quot;genesymbol&quot;</span><span class="p">,</span>
+    <span class="n">effect_scope</span><span class="o">=</span><span class="s2">&quot;activity&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">signor_resource</span><span class="o">.</span><span class="n">interactions</span><span class="p">[</span>
+    <span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;is_stimulation&quot;</span><span class="p">,</span> <span class="s2">&quot;is_inhibition&quot;</span><span class="p">,</span> <span class="s2">&quot;references&quot;</span><span class="p">]</span>
+<span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 </div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
+</section>
+<section id="3.-Select-the-same-biological-scope">
+<h2>3. Select the same biological scope<a class="headerlink" href="#3.-Select-the-same-biological-scope" title="Link to this heading"></a></h2>
+<p>Use WEE1, CDC25A and CDK1 to keep the graphs readable. Include modification events whose enzyme and substrate protein are both in this set, together with their site → protein consequences. Each provider can contribute different sites; an absent site differs from a site with an unknown consequence.</p>
+<p>The helper only selects resource rows. <code class="docutils literal notranslate"><span class="pre">Universe</span></code>, <code class="docutils literal notranslate"><span class="pre">Network</span></code> and <code class="docutils literal notranslate"><span class="pre">connect_nodes()</span></code> perform network construction. We keep unsigned edges for inspection and exclude external bridge proteins from this comparison.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
 </div>
-<div class="output_area docutils container">
-<div class="highlight"><pre>
-CPU times: user 203 ms, sys: 2.08 ms, total: 205 ms
-Wall time: 205 ms
-</pre></div></div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">proteins</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;WEE1&quot;</span><span class="p">,</span> <span class="s2">&quot;CDC25A&quot;</span><span class="p">,</span> <span class="s2">&quot;CDK1&quot;</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">select_local_sites</span><span class="p">(</span><span class="n">resource</span><span class="p">,</span> <span class="n">proteins</span><span class="p">):</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">resource</span><span class="o">.</span><span class="n">interactions</span>
+    <span class="n">substrate_proteins</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">modifications</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+        <span class="n">table</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">proteins</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">substrate_proteins</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">proteins</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="n">sites</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">modifications</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+        <span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">proteins</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">table</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">sites</span><span class="p">))</span>
+        <span class="o">|</span> <span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">sites</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">table</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">proteins</span><span class="p">))</span>
+    <span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_network</span><span class="p">(</span><span class="n">resource</span><span class="p">,</span> <span class="n">only_signed</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">resource</span><span class="o">.</span><span class="n">interactions</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">])</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]))</span>
+    <span class="n">network</span> <span class="o">=</span> <span class="n">Network</span><span class="p">(</span><span class="n">initial_nodes</span><span class="o">=</span><span class="n">nodes</span><span class="p">,</span> <span class="n">resources</span><span class="o">=</span><span class="n">resource</span><span class="p">)</span>
+    <span class="n">network</span><span class="o">.</span><span class="n">connect_nodes</span><span class="p">(</span><span class="n">only_signed</span><span class="o">=</span><span class="n">only_signed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">network</span>
+
+
+<span class="n">psp_local</span> <span class="o">=</span> <span class="n">Universe</span><span class="p">(</span><span class="n">select_local_sites</span><span class="p">(</span><span class="n">psp_resource</span><span class="p">,</span> <span class="n">proteins</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;PSP&quot;</span><span class="p">)</span>
+<span class="n">signor_local</span> <span class="o">=</span> <span class="n">Universe</span><span class="p">(</span>
+    <span class="n">select_local_sites</span><span class="p">(</span><span class="n">signor_resource</span><span class="p">,</span> <span class="n">proteins</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;PhosphoSIGNOR&quot;</span>
+<span class="p">)</span>
+<span class="n">psp_network</span> <span class="o">=</span> <span class="n">build_network</span><span class="p">(</span><span class="n">psp_local</span><span class="p">)</span>
+<span class="n">signor_network</span> <span class="o">=</span> <span class="n">build_network</span><span class="p">(</span><span class="n">signor_local</span><span class="p">)</span>
+</pre></div>
 </div>
-<div class="admonition note">
-<p class="admonition-title fa fa-exclamation-circle"><strong>Note</strong></p>
-<p>Neko is based on UniProt IDs. It is still possible to use databases with other IDs, but an error message will appear during the translation progress, as in the example below.</p>
+</div>
+</div>
+</section>
+<section id="4.-Compare-the-two-networks">
+<h2>4. Compare the two networks<a class="headerlink" href="#4.-Compare-the-two-networks" title="Link to this heading"></a></h2>
+<p>Green arrows indicate positive effects, red bars negative effects, purple diamonds opposing effects, and black arrows undefined effects in NeKo’s default visualizer. Protein nodes and phosphorylated-site nodes are separate variables.</p>
+<p>In the PSP graph, look for <code class="docutils literal notranslate"><span class="pre">WEE1</span> <span class="pre">→</span> <span class="pre">CDK1_Y15</span> <span class="pre">→</span> <span class="pre">CDK1</span></code>: the first edge is positive and the second inhibitory. PhosphoSIGNOR contributes negative phosphatase → site edges from CDC25A. Its activity-qualified subset may omit other events shown in the full PhosphoSIGNOR view; these graphs compare both source coverage and the stated filters.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PhosphoSitePlus&quot;</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">NetworkVisualizer</span><span class="p">(</span><span class="n">psp_network</span><span class="p">)</span><span class="o">.</span><span class="n">graph</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="o">%%time</span>
-<span class="n">new_net1</span><span class="o">.</span><span class="n">complete_connection</span><span class="p">(</span><span class="n">path_policy</span><span class="o">=</span><span class="s2">&quot;one_shortest&quot;</span><span class="p">,</span> <span class="n">reuse_policy</span><span class="o">=</span><span class="s2">&quot;induced_subgraph&quot;</span><span class="p">,</span> <span class="n">maxlen</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">only_signed</span><span class="o">=</span><span class="kc">True</span><span class="p">,)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PhosphoSIGNOR — activity-qualified evidence&quot;</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">NetworkVisualizer</span><span class="p">(</span><span class="n">signor_network</span><span class="p">)</span><span class="o">.</span><span class="n">graph</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
-<div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">visualizer1</span> <span class="o">=</span> <span class="n">NetworkVisualizer</span><span class="p">(</span><span class="n">new_net1</span><span class="p">,</span> <span class="n">color_by</span><span class="o">=</span><span class="s1">&#39;effect&#39;</span><span class="p">)</span>
-<span class="n">visualizer1</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">network_summary</span><span class="p">(</span><span class="n">network</span><span class="p">):</span>
+    <span class="n">effects</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="s2">&quot;Effect&quot;</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;nodes&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">nodes</span><span class="p">),</span>
+        <span class="s2">&quot;edges&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span>
+        <span class="s2">&quot;unknown&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s2">&quot;undefined&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+        <span class="s2">&quot;bimodal&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s2">&quot;bimodal&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+    <span class="p">}</span>
+
+
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+    <span class="s2">&quot;PSP&quot;</span><span class="p">:</span> <span class="n">network_summary</span><span class="p">(</span><span class="n">psp_network</span><span class="p">),</span>
+    <span class="s2">&quot;PhosphoSIGNOR&quot;</span><span class="p">:</span> <span class="n">network_summary</span><span class="p">(</span><span class="n">signor_network</span><span class="p">),</span>
+<span class="p">})</span><span class="o">.</span><span class="n">T</span>
 </pre></div>
 </div>
 </div>
 </div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
+</section>
+<section id="5.-Combine-evidence-explicitly">
+<h2>5. Combine evidence explicitly<a class="headerlink" href="#5.-Combine-evidence-explicitly" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">merge_effects=True</span></code> aggregates evidence for each directed pair rather than selecting the first resource row. A known effect can supply a sign where the other source is unsigned; opposing known effects remain bimodal. Both providers’ original evidence is retained.</p>
+<p>We merge the selected local resources here. The same operation can combine the full resources when a larger universe is needed. The default <code class="docutils literal notranslate"><span class="pre">Universe</span></code> concatenation behavior is unchanged.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
 </div>
-<div class="output_area docutils container">
-<img alt="../_images/notebooks_5_build_phosphosite_network_11_0.svg" src="../_images/notebooks_5_build_phosphosite_network_11_0.svg" />
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">combined_resource</span> <span class="o">=</span> <span class="n">Universe</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">psp_local</span><span class="o">.</span><span class="n">interactions</span><span class="p">,</span> <span class="n">signor_local</span><span class="o">.</span><span class="n">interactions</span><span class="p">],</span>
+    <span class="n">merge_effects</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;PSP + PhosphoSIGNOR&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">combined_network</span> <span class="o">=</span> <span class="n">build_network</span><span class="p">(</span><span class="n">combined_resource</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">NetworkVisualizer</span><span class="p">(</span><span class="n">combined_network</span><span class="p">)</span><span class="o">.</span><span class="n">graph</span><span class="p">)</span>
+</pre></div>
 </div>
 </div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">edge_effects</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">column</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">network</span><span class="o">.</span><span class="n">edges</span><span class="p">[[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;Effect&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span>
+        <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Effect&quot;</span><span class="p">:</span> <span class="n">column</span><span class="p">}</span>
+    <span class="p">)</span>
+
+
+<span class="n">comparison</span> <span class="o">=</span> <span class="n">edge_effects</span><span class="p">(</span><span class="n">psp_network</span><span class="p">,</span> <span class="s2">&quot;PSP&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+    <span class="n">edge_effects</span><span class="p">(</span><span class="n">signor_network</span><span class="p">,</span> <span class="s2">&quot;PhosphoSIGNOR&quot;</span><span class="p">),</span>
+    <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">&quot;outer&quot;</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+    <span class="n">edge_effects</span><span class="p">(</span><span class="n">combined_network</span><span class="p">,</span> <span class="s2">&quot;combined&quot;</span><span class="p">),</span>
+    <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">&quot;outer&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">comparison</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s2">&quot;absent&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">([</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
+</div>
+<section id="Inspect-the-evidence-behind-an-edge">
+<h3>Inspect the evidence behind an edge<a class="headerlink" href="#Inspect-the-evidence-behind-an-edge" title="Link to this heading"></a></h3>
+<p>The combined resource retains provider metadata and original records, including available PubMed IDs and accession/context fields. Selected evidence also travels into network edge <code class="docutils literal notranslate"><span class="pre">Provenance</span></code>, history, and export companions.</p>
+<p>Agreement between databases is not necessarily independent evidence: they can cite the same paper. Likewise, PhosphoSIGNOR and ordinary SIGNOR share underlying SIGNOR interaction IDs. Review records rather than counting database names as independent confirmations.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">site_effect</span> <span class="o">=</span> <span class="n">combined_resource</span><span class="o">.</span><span class="n">interactions</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+    <span class="n">combined_resource</span><span class="o">.</span><span class="n">interactions</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s2">&quot;CDK1_Y15&quot;</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="n">combined_resource</span><span class="o">.</span><span class="n">interactions</span><span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s2">&quot;CDK1&quot;</span><span class="p">)</span>
+<span class="p">]</span>
+<span class="n">metadata</span> <span class="o">=</span> <span class="n">site_effect</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;resource_metadata&quot;</span><span class="p">]</span>
+<span class="n">display</span><span class="p">(</span><span class="n">site_effect</span><span class="p">[[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;references&quot;</span><span class="p">,</span> <span class="s2">&quot;sources&quot;</span><span class="p">]])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evidence providers:&quot;</span><span class="p">,</span> <span class="n">metadata</span><span class="p">[</span><span class="s2">&quot;providers&quot;</span><span class="p">])</span>
+<span class="c1"># Inspect metadata[&quot;evidence&quot;] for the original source records and qualifiers.</span>
+<span class="c1"># Inspect combined_network.edges[&quot;Provenance&quot;] for network-level provenance.</span>
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="6.-Export-candidate-Boolean-rules">
+<h2>6. Export candidate Boolean rules<a class="headerlink" href="#6.-Export-candidate-Boolean-rules" title="Link to this heading"></a></h2>
+<p>Site states can be Boolean variables. Unknown functional consequences cannot be assigned a Boolean sign without further evidence. Build a signed subnetwork explicitly, show which edges it omits, and use <code class="docutils literal notranslate"><span class="pre">strict=True</span></code> to reject any remaining unsigned or unsupported effects.</p>
+<p>Bimodal edges still represent unresolved alternatives. Here <code class="docutils literal notranslate"><span class="pre">n=2</span></code> limits the number of exported sign variants; it does not resolve the conflicts or guarantee that all combinations are exported.</p>
+<p>NeKo’s rule policy combines activators with OR and gives inhibitors precedence. Nodes with only inhibitors assume activity when those inhibitors are absent; nodes without regulators retain their state. Removing unknown edges can leave such nodes unregulated. The graph and generated rules therefore need biological review before simulation.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">signed_network</span> <span class="o">=</span> <span class="n">build_network</span><span class="p">(</span><span class="n">combined_resource</span><span class="p">,</span> <span class="n">only_signed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">combined_network</span><span class="o">.</span><span class="n">edges</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+    <span class="n">combined_network</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="s2">&quot;Effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s2">&quot;undefined&quot;</span><span class="p">),</span>
+    <span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;Effect&quot;</span><span class="p">],</span>
+<span class="p">])</span>
+<span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;network&quot;</span><span class="p">)</span>
+<span class="n">output_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">Exports</span><span class="p">(</span><span class="n">signed_network</span><span class="p">)</span><span class="o">.</span><span class="n">export_bnet</span><span class="p">(</span>
+    <span class="nb">str</span><span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">&quot;phospho_combined.bnet&quot;</span><span class="p">),</span> <span class="n">n</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="7.-Extend-the-phosphosite-seeded-workflow">
+<h2>7. Extend the phosphosite-seeded workflow<a class="headerlink" href="#7.-Extend-the-phosphosite-seeded-workflow" title="Link to this heading"></a></h2>
+<p>For a larger PSP example, the phosphosite seeds used in the original version of this tutorial remain valid. This optional cell illustrates bounded path completion rather than the small induced comparison above. Run it separately when you want external bridge nodes.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sites_of_interest</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;AKT1S1_T246&quot;</span><span class="p">,</span> <span class="s2">&quot;GSK3B_S9&quot;</span><span class="p">,</span> <span class="s2">&quot;AKT1_S473&quot;</span><span class="p">,</span> <span class="s2">&quot;HSPB1_S78&quot;</span><span class="p">,</span> <span class="s2">&quot;HSPB1_S82&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;MAPK14_T180&quot;</span><span class="p">,</span> <span class="s2">&quot;MAPK14_Y182&quot;</span><span class="p">,</span> <span class="s2">&quot;MAP2K1_S218&quot;</span><span class="p">,</span> <span class="s2">&quot;MAP2K1_S222&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;RPS6KA1_S380&quot;</span><span class="p">,</span> <span class="s2">&quot;MTOR_S2448&quot;</span><span class="p">,</span> <span class="s2">&quot;JUN_S63&quot;</span><span class="p">,</span> <span class="s2">&quot;MAPK3_T202&quot;</span><span class="p">,</span> <span class="s2">&quot;MAPK3_Y204&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="n">site_network</span> <span class="o">=</span> <span class="n">Network</span><span class="p">(</span><span class="n">sites_of_interest</span><span class="p">,</span> <span class="n">resources</span><span class="o">=</span><span class="n">psp_resource</span><span class="p">)</span>
+<span class="n">site_network</span><span class="o">.</span><span class="n">complete_connection</span><span class="p">(</span>
+    <span class="n">maxlen</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">path_policy</span><span class="o">=</span><span class="s2">&quot;one_shortest&quot;</span><span class="p">,</span>
+    <span class="n">reuse_policy</span><span class="o">=</span><span class="s2">&quot;induced_subgraph&quot;</span><span class="p">,</span> <span class="n">only_signed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">NetworkVisualizer</span><span class="p">(</span><span class="n">site_network</span><span class="p">)</span><span class="o">.</span><span class="n">graph</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>For the protein-level PhosphoSIGNOR view, use <code class="docutils literal notranslate"><span class="pre">phosphosignor(representation=&quot;activity&quot;)</span></code> instead; do not mix that representation with site-state edges without reviewing their meaning.</p>
+<p>See the <a class="reference external" href="https://sysbio-curie.github.io/Neko/tutorials/phosphosignor/">PhosphoSIGNOR tutorial</a> for API options and limitations. Data-source documentation: <a class="reference external" href="https://www.phosphosite.org/psp/about">PSP</a> and <a class="reference external" href="https://signor.uniroma2.it/PhosphoSIGNOR/tutorial/">PhosphoSIGNOR</a>. Cite the underlying databases and publications when using their evidence.</p>
 </section>
 </section>
 

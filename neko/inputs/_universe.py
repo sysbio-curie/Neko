@@ -5,7 +5,6 @@ import pickle
 import logging
 import pandas as pd
 import os
-from pypath_common import misc as _common
 
 from ._db.omnipath import omnipath_universe
 from ._db import psp as _psp
@@ -252,6 +251,9 @@ class Universe:
 
 
     def build(self, resources: Iterable[str] | None = None) -> None:
+
+        # pypath_common starts a log session when imported.
+        from pypath_common import misc as _common
 
         resources = _common.to_list(resources) or self._resources.keys()
 

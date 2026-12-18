@@ -4,7 +4,6 @@ import os
 import uuid
 from dataclasses import dataclass
 
-import omnipath as op
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
@@ -638,6 +637,8 @@ class Ontology:
             # A single resource-restricted request is faster, cacheable as one
             # unit, and less likely to fail than one request per gene.
             try:
+                import omnipath as op
+
                 annotations_df = op.requests.Annotations.get(
                     proteins=unique_symbols,
                     resources=_HPA_TISSUE_RESOURCE,

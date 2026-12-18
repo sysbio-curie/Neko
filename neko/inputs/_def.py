@@ -6,7 +6,6 @@ import re
 import functools
 import importlib
 
-import pypath_common._misc as _common
 import pandas as pd
 
 """
@@ -124,6 +123,8 @@ class Field:
             else:
 
                 # use custom python code
+                import pypath_common._misc as _common
+
                 definition = _common.code_to_func(definition)
 
         if isinstance(definition, tuple):

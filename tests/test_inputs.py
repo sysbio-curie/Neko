@@ -1,4 +1,6 @@
 import os
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -399,6 +401,28 @@ def test_signor_live(tmp_path, monkeypatch):
 
     assert {'source', 'target', 'is_direct'}.issubset(df.columns)
     assert not df.empty
+
+
+def test_omnipath_universe_forwards_query_options(monkeypatch):
+    df = pd.DataFrame({'source': ['SRC'], 'target': ['TP53']})
+    calls = []
+
+    def get(**kwargs):
+        calls.append(kwargs)
+        return df
+
+    monkeypatch.setitem(
+        sys.modules,
+        'omnipath',
+        SimpleNamespace(interactions=SimpleNamespace(
+            PostTranslational=SimpleNamespace(get=get),
+        )),
+    )
+
+    result = omnipath_universe(organisms=9606, resources=['SIGNOR'])
+
+    assert result is df
+    assert calls == [{'organisms': 9606, 'resources': ['SIGNOR']}]
 
 
 def test_omnipath_universe():

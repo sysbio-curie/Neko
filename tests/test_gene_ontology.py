@@ -1,3 +1,6 @@
+import sys
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
 import requests
@@ -255,7 +258,23 @@ def _annotations():
     ])
 
 
-def test_non_cancer_annotations_use_one_omnipath_request(monkeypatch):
+@pytest.fixture
+def omnipath_annotations(monkeypatch):
+    def unexpected_request(**kwargs):
+        pytest.fail('Unexpected OmniPath annotation request')
+
+    annotations = SimpleNamespace(get=unexpected_request)
+    monkeypatch.setitem(
+        sys.modules,
+        'omnipath',
+        SimpleNamespace(requests=SimpleNamespace(Annotations=annotations)),
+    )
+    return annotations
+
+
+def test_non_cancer_annotations_use_one_omnipath_request(
+    monkeypatch, omnipath_annotations,
+):
     calls = []
 
     def get(**kwargs):
@@ -263,7 +282,7 @@ def test_non_cancer_annotations_use_one_omnipath_request(monkeypatch):
         return _annotations()
 
     monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
+        omnipath_annotations,
         'get',
         get,
     )
@@ -288,9 +307,9 @@ def test_non_cancer_annotations_use_one_omnipath_request(monkeypatch):
     ]
 
 
-def test_tissue_match_is_not_a_substring(monkeypatch):
+def test_tissue_match_is_not_a_substring(monkeypatch, omnipath_annotations):
     monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
+        omnipath_annotations,
         'get',
         lambda **_: _annotations(),
     )
@@ -327,11 +346,8 @@ def test_cancer_annotations_use_direct_hpa_data(monkeypatch):
         '_load_hpa_cancer_table',
         lambda: table,
     )
-    monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
-        'get',
-        lambda **_: pytest.fail('Cancer data must bypass OmniPath'),
-    )
+    # Cancer annotations must not even import the OmniPath client.
+    monkeypatch.setitem(sys.modules, 'omnipath', None)
 
     result = Ontology().check_tissue_annotations(
         pd.DataFrame({'Genesymbol': ['SRC', 'TP53', 'UNKNOWN']}),
@@ -377,12 +393,14 @@ def test_hpa_cancer_loader_reuses_valid_cache(tmp_path, monkeypatch):
     assert table['Gene name'].tolist() == ['SRC']
 
 
-def test_tissue_annotations_wraps_download_failure(monkeypatch):
+def test_tissue_annotations_wraps_download_failure(
+    monkeypatch, omnipath_annotations,
+):
     def fail(**_):
         raise RuntimeError('No active exception to reraise')
 
     monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
+        omnipath_annotations,
         'get',
         fail,
     )
@@ -396,9 +414,11 @@ def test_tissue_annotations_wraps_download_failure(monkeypatch):
     assert isinstance(error.value.__cause__, RuntimeError)
 
 
-def test_tissue_annotations_rejects_invalid_response(monkeypatch):
+def test_tissue_annotations_rejects_invalid_response(
+    monkeypatch, omnipath_annotations,
+):
     monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
+        omnipath_annotations,
         'get',
         lambda **_: pd.DataFrame({'genesymbol': ['SRC']}),
     )
@@ -411,14 +431,7 @@ def test_tissue_annotations_rejects_invalid_response(monkeypatch):
 
 
 def test_tissue_annotations_accepts_empty_gene_dataframe(monkeypatch):
-    def fail(**_):
-        pytest.fail('An empty input must not call OmniPath')
-
-    monkeypatch.setattr(
-        gene_ontology.op.requests.Annotations,
-        'get',
-        fail,
-    )
+    monkeypatch.setitem(sys.modules, 'omnipath', None)
 
     result = Ontology().check_tissue_annotations(
         pd.DataFrame({'Genesymbol': []}),

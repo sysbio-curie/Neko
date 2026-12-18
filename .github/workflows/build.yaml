@@ -35,4 +35,16 @@ jobs:
         -   name: Smoke test installed wheel metadata
             working-directory: /tmp
             run: |
-                python -c 'import importlib.metadata as md; import neko; assert md.version("nekomata") == neko.__version__ == "1.10.4"'
+                python - <<'PY'
+                import importlib.metadata as md
+                import os
+                from pathlib import Path
+
+                import neko
+                import toml
+
+                project = toml.load(Path(os.environ["GITHUB_WORKSPACE"]) / "pyproject.toml")
+                expected = project["tool"]["poetry"]["version"]
+                found = (md.version("nekomata"), neko.__version__)
+                assert found == (expected, expected), (expected, found)
+                PY

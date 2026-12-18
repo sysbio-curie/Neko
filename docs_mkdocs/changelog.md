@@ -35,6 +35,12 @@ developed backend rewrite.
   activity annotations and their original evidence are preserved.
 - Named resource lists/dictionaries can be loaded into a `Universe` without
   passing duplicate `name` arguments to recursive resource loading.
+- Resource concatenation preserves node labels and site aliases independently
+  of effect aggregation; conflicting aliases are rejected in both modes.
+- Subgroup connection and path removal resolve mixed-provider aliases per node
+  without sending known site aliases to protein identifier services.
+- Evidence aggregation rejects pairs containing both complex membership and
+  signed regulation instead of losing mandatory complex constraints.
 
 ### Compatibility
 

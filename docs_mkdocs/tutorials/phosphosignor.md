@@ -122,7 +122,10 @@ support a site whose PSP consequence is unknown. Opposing consequences remain
 bimodal, and combined consensus flags require unopposed known signs. Conflicting
 endpoint aliases raise an error so accession and gene-symbol naming cannot be
 silently mixed. Without this option, `Universe` retains its existing resource
-concatenation policy.
+concatenation policy. Node labels and aliases are preserved and conflicting
+aliases rejected in both modes. Evidence aggregation rejects a pair that mixes
+complex membership and signed regulation rather than silently losing a
+mandatory complex-member constraint during Boolean export.
 
 The example restricts SIGNOR consequences to explicitly annotated activity
 effects to match PSP's activity interpretation. Use `effect_scope="all"` when

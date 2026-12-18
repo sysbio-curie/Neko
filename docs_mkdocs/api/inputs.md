@@ -45,6 +45,10 @@ letting the first resource determine the working sign. It does not infer a
 functional sign from phosphorylation alone, reconcile isoform numbering, or
 choose one source over another. Combined consensus requires unopposed known
 signs. The default `merge_effects=False` retains existing concatenation behavior.
+Both modes preserve node labels and aliases and reject conflicting aliases.
+Evidence aggregation rejects pairs that mix complex membership with signed
+regulation, since one working edge cannot preserve both meanings and their
+Boolean constraints.
 See the [PhosphoSIGNOR tutorial](../tutorials/phosphosignor.md).
 
 ## Custom interaction tables

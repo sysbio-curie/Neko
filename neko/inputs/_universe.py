@@ -132,8 +132,9 @@ class Universe:
         ``merge_effects=True`` unions evidence for each directed pair across
         supplied resources. Opposing known signs remain bimodal, while unknown
         effects do not override known evidence. Align endpoint naming first;
-        conflicting aliases are rejected rather than guessed. The default
-        retains the existing concatenation behavior.
+        complex membership mixed with signed regulation is rejected. Both
+        modes preserve node labels and aliases, rejecting conflicting aliases
+        rather than guessing. The default retains row concatenation.
         """
 
         if not isinstance(merge_effects, bool):
@@ -298,6 +299,10 @@ class Universe:
 
         if self._merge_effects:
             self.interactions = _misc.aggregate_interactions(self.interactions)
+
+        # pandas drops differing attrs during concatenation. Node identity is
+        # needed in both modes, independently of the sign-aggregation policy.
+        if len(frames) > 1 or self._merge_effects:
             labels, aliases = {}, {}
             reports = []
             for frame in frames:
@@ -311,7 +316,7 @@ class Universe:
                     if alias in aliases and aliases[alias] != identifier:
                         raise ValueError(
                             'Conflicting resource aliases; align endpoint '
-                            'naming before merge_effects=True. '
+                            'naming before combining resources. '
                             f'Ambiguous alias: {alias!r}.',
                         )
                     aliases[alias] = identifier

@@ -351,3 +351,142 @@ def test_activity_export_and_strict_unsigned_check(records, tmp_path, capsys):
     assert 'CDK1_Y15' not in text
     companion = json.loads((tmp_path / 'activity_1.bnet.neko.json').read_text())
     assert companion['export']['omitted_effects'] == ['undefined']
+
+
+@pytest.mark.parametrize('positive,negative', [
+    (True, False), (False, True), (True, True),
+])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_evidence_merge_rejects_mixed_complex_and_regulatory_pairs(
+    positive, negative, reverse,
+):
+    complex_edge = pd.DataFrame({
+        'source': ['MEMBER'], 'target': ['COMPLEX:MEMBER_OTHER'],
+        'form_complex': [True],
+    })
+    regulatory_edge = complex_edge.assign(
+        form_complex=False, is_stimulation=positive, is_inhibition=negative,
+    )
+    frames = [complex_edge, regulatory_edge]
+    if reverse:
+        frames.reverse()
+    with pytest.raises(ValueError, match='complex.*regulatory.*MEMBER'):
+        Universe(frames, merge_effects=True)
+
+
+@pytest.mark.parametrize('with_regulator', [False, True])
+def test_evidence_merge_keeps_complex_members_mandatory_in_bnet(
+    tmp_path, with_regulator,
+):
+    table = pd.DataFrame({
+        'source': ['A', 'B', 'A'], 'target': ['C', 'C', 'C'],
+        'form_complex': [True, True, True],
+    })
+    table.attrs['node_labels'] = {node: node for node in ['A', 'B', 'C']}
+    table.attrs['node_aliases'] = table.attrs['node_labels'].copy()
+    if with_regulator:
+        table.loc[len(table)] = ['D', 'C', False]
+        table['is_stimulation'] = table.source.eq('D')
+        table.attrs['node_labels']['D'] = 'D'
+        table.attrs['node_aliases']['D'] = 'D'
+    net = Network(
+        sorted(table.attrs['node_labels']),
+        resources=Universe(table, merge_effects=True),
+    )
+    net.connect_nodes()
+    assert net.edges.Effect.eq('form complex').sum() == 2
+    Exports(net).export_bnet(tmp_path / 'complex.bnet', strict=True)
+    expected = 'C, (A & B)' + (' & (D)' if with_regulator else '')
+    assert expected in (tmp_path / 'complex_1.bnet').read_text().splitlines()
+
+
+@pytest.mark.parametrize('merge_effects', [False, True])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_combining_resources_keeps_site_aliases_and_reports(
+    records, merge_effects, reverse,
+):
+    site_resource = phosphosignor(records.iloc[:1], representation='phosphosite')
+    other = pd.DataFrame({
+        'source': ['P06493'], 'target': ['P04637'], 'effect': ['activation'],
+    })
+    other.attrs['database_name'] = 'other provider'
+    frames = [site_resource.interactions, other]
+    if reverse:
+        frames.reverse()
+    combined = Universe(frames, merge_effects=merge_effects)
+    net = Network(['CDK1_Y15'], resources=combined)
+    assert net.nodes.Uniprot.tolist() == ['P06493_Y15']
+    assert net.nodes.Genesymbol.tolist() == ['CDK1_Y15']
+    assert combined.interactions.attrs['node_aliases']['CDK1_phTyr15'] == 'P06493_Y15'
+    reports = combined.interactions.attrs['resource_reports']
+    assert {report['database_name'] for report in reports} == {
+        'PhosphoSIGNOR', 'other provider',
+    }
+
+
+@pytest.mark.parametrize('merge_effects', [False, True])
+def test_both_merge_modes_reject_conflicting_site_aliases(records, merge_effects):
+    first = phosphosignor(records.iloc[:1], representation='phosphosite').interactions
+    second = first.copy()
+    second.attrs['node_aliases'] = {'CDK1_Y15': 'P06493-2_Y15'}
+    with pytest.raises(ValueError, match='Conflicting resource aliases'):
+        Universe([first, second], merge_effects=merge_effects)
+
+
+@pytest.mark.parametrize('merge_effects', [False, True])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_alias_preservation_does_not_change_default_first_row_effects(
+    records, merge_effects, reverse,
+):
+    first = phosphosignor(records.iloc[:1], representation='phosphosite').interactions
+    other = pd.DataFrame({
+        'source': ['P06493_Y15'], 'target': ['P06493'],
+        'is_stimulation': [True], 'is_inhibition': [False],
+    })
+    frames = [first, other]
+    if reverse:
+        frames.reverse()
+    combined = Universe(frames, merge_effects=merge_effects)
+    net = Network(['CDK1_Y15', 'CDK1'], resources=combined)
+    net.connect_nodes()
+    expected = (
+        'bimodal' if merge_effects
+        else 'stimulation' if reverse else 'inhibition'
+    )
+    assert net.edges.Effect.tolist() == [expected]
+    assert len(combined.interactions) == (2 if merge_effects else 3)
+
+
+@pytest.mark.parametrize('merge_effects', [False, True])
+@pytest.mark.parametrize('protein', ['P04637', 'TP53'])
+def test_subgroup_resolves_site_alias_among_other_provider_proteins(
+    records, monkeypatch, merge_effects, protein,
+):
+    looked_up = []
+
+    def to_uniprot(identifier):
+        looked_up.append(identifier)
+        return {'TP53': 'P04637', 'P04637': 'P04637'}.get(identifier)
+
+    def to_genesymbol(identifier):
+        looked_up.append(identifier)
+        return {'P04637': 'TP53'}.get(identifier, identifier)
+
+    monkeypatch.setattr(tools.mapping, 'to_uniprot', to_uniprot)
+    monkeypatch.setattr(tools.mapping, 'to_genesymbol', to_genesymbol)
+    sites = phosphosignor(records.iloc[:1], representation='phosphosite')
+    other = pd.DataFrame({
+        'source': ['P06493'], 'target': ['P04637'], 'effect': ['activation'],
+    })
+    combined = Universe([sites.interactions, other], merge_effects=merge_effects)
+    net = Network(['CDK1_phTyr15', protein], resources=combined)
+    net.connect_subgroup(iter(['CDK1_phTyr15', protein]), maxlen=2)
+    assert set(zip(net.edges.source, net.edges.target)) == {
+        ('P06493_Y15', 'P06493'), ('P06493', 'P04637'),
+    }
+    assert net.check_gene_list_format(
+        ['CDK1_phTyr15', protein],
+    ) == tools.check_gene_list_format([protein])
+    net.remove_path(['CDK1_phTyr15', 'P06493', protein])
+    assert net.edges.empty
+    assert 'CDK1_phTyr15' not in looked_up

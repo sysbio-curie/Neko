@@ -803,9 +803,12 @@ class Network:
         Returns:
             - None
         """
-        # check if node1 and node2 are in genesymbol format or uniprot format
-        if self.check_gene_list_format(path):
-            path = [self.mapping_node_identifier(node)[2] for node in path]
+        # A path can mix resource aliases and already canonical identifiers.
+        path = [
+            self.mapping_node_identifier(node)[2]
+            if self.check_gene_list_format([node]) else node
+            for node in path
+        ]
 
         # Iterate through the nodes in the path and remove the edges between them
         for i in range(0, len(path)):
@@ -1629,11 +1632,18 @@ class Network:
         return check_sign(edge, consensus_only)
 
     def check_gene_list_format(self, genes):
+        genes = list(genes)
         attrs = getattr(getattr(self, 'resources', None), 'attrs', {})
         labels = attrs.get('node_labels', {})
         aliases = attrs.get('node_aliases', {})
-        if (labels or aliases) and all(node in labels or node in aliases for node in genes):
-            return True
+        if labels or aliases:
+            # Protein services cannot classify resource-specific site aliases.
+            genes = [
+                node for node in genes
+                if node not in labels and node not in aliases
+            ]
+            if not genes:
+                return True
         return check_gene_list_format(genes)
 
     def mapping_node_identifier(self, node):

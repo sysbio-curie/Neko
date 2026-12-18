@@ -11,6 +11,8 @@ def aggregate_interactions(table: pd.DataFrame) -> pd.DataFrame:
     Unknown effects supply no sign vote. Conflicts remain bimodal; consensus
     flags require unopposed known signs. Original evidence is deduplicated
     without discarding its provider, context, isoform or effect qualifiers.
+    Complex membership and signed regulation cannot share one working edge;
+    reject such pairs rather than discarding their mandatory complex constraint.
     """
     columns = [
         'source', 'target', 'is_directed', 'is_direct', 'is_stimulation',
@@ -42,6 +44,13 @@ def aggregate_interactions(table: pd.DataFrame) -> pd.DataFrame:
     ):
         positive = bool(group['is_stimulation'].any())
         negative = bool(group['is_inhibition'].any())
+        complex_formation = bool(group['form_complex'].any())
+        if complex_formation and (positive or negative):
+            raise ValueError(
+                'Cannot merge complex-formation and regulatory evidence for '
+                f'{source!r} -> {target!r}; a single working edge cannot '
+                'preserve both interaction classes.',
+            )
         evidence = []
         if 'resource_metadata' in group:
             for metadata in group['resource_metadata']:
@@ -58,7 +67,7 @@ def aggregate_interactions(table: pd.DataFrame) -> pd.DataFrame:
             'is_directed': bool(group['is_directed'].all()),
             'is_direct': bool(group['is_direct'].any()),
             'is_stimulation': positive, 'is_inhibition': negative,
-            'form_complex': bool(group['form_complex'].any()),
+            'form_complex': complex_formation,
             'consensus_direction': bool(group['is_directed'].all()),
             'consensus_stimulation': positive and not negative,
             'consensus_inhibition': negative and not positive,

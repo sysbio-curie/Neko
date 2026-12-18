@@ -11,6 +11,10 @@ developed backend rewrite.
 
 ## Unreleased
 
+---
+
+## [1.11.0] – 2026-12-18
+
 ### Added
 
 - `neko.inputs.phosphosignor()` supports protein-level and explicit phosphosite
@@ -29,6 +33,10 @@ developed backend rewrite.
 
 ### Fixed
 
+- Importing NeKo no longer contacts OmniPath or starts pypath log sessions.
+  Provider imports are deferred until their functionality is requested.
+- Package-build CI checks the installed wheel against the version declared in
+  `pyproject.toml`, allowing subsequent version bumps without editing CI.
 - PSP kinase-to-phosphorylated-site edges are positive regardless of whether
   that site's phosphorylation activates or inhibits its host protein. Unknown
   site consequences no longer discard known kinase events; conflicting PSP

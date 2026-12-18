@@ -66,15 +66,31 @@ class Exports:
             'history': history,
             'history_limitation': None if history else 'No NetworkState history was supplied.',
         }
+        if format_name == 'bnet':
+            payload['export']['boolean_assumptions'] = {
+                'activators': 'OR', 'inhibitors': 'OR',
+                'inhibition_overrides_activation': True,
+                'unregulated_nodes': 'retain_state',
+                'inhibition_only_nodes': 'NOT_OR_inhibitors',
+                'complex_members': 'AND',
+                'bimodal_edges': 'separate_sign_variants',
+                'rule_status': 'candidate_rules_require_review',
+            }
         if history_reference is not None:
             del payload['history']
             payload.update(schema_version=2, history_file=history_reference)
         return write_json(str(file_name) + '.neko.json', payload,
                           pretty=getattr(self, '_pretty', False), _normalized=True)
 
-    def export_bnet(self, file_name="logic_model.bnet", n=None):
+    def export_bnet(self, file_name="logic_model.bnet", n=None, *, strict=False):
         """
-        Function to export the network in bnet format, creating multiple files for bimodal interactions.
+        Export candidate Boolean rules, creating variants for bimodal edges.
+
+        Activators combine by OR, inhibitors combine by OR and override
+        activation, and nodes without regulators retain their current state.
+        These are model assumptions, not rules inferred from experimental
+        evidence. ``strict=True`` rejects unsigned or unsupported effects
+        before writing any file; the default warns and omits unsigned edges.
         """
         # Checks for nodes and interactions data
         if not isinstance(self.nodes, pd.DataFrame) or self.nodes.empty:
@@ -100,6 +116,17 @@ class Exports:
             )
 
         interactions = consolidate_edges(self.interactions)
+        if not isinstance(strict, bool):
+            raise TypeError('strict must be a boolean.')
+        if strict:
+            unsupported = interactions.loc[~interactions['Effect'].isin({
+                'stimulation', 'inhibition', 'bimodal', 'form complex',
+            })]
+            if not unsupported.empty:
+                raise ValueError(
+                    'Strict BNet export requires signed interactions; '
+                    f'{len(unsupported)} unsigned or unsupported edge(s) remain.'
+                )
 
         invalid_nodes = self.nodes['Genesymbol'].isna() | self.nodes[
             'Genesymbol'
@@ -136,6 +163,9 @@ class Exports:
             for _, row in undefined_interactions.iterrows():
                 print(f"{row['source']} -> {row['target']}")
                 print(f"Reference: {row['References']}")
+
+        print('Boolean rule assumptions: OR activators; inhibitors override '
+              'activation; nodes without regulators retain their state.')
 
         # Identify bimodal interactions
         bimodal_interactions = interactions.query("Effect == 'bimodal'")

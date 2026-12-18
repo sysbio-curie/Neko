@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Literal
 import pickle
+import copy
 import logging
 import pandas as pd
 import os
@@ -11,6 +12,7 @@ from ._db import psp as _psp
 from ._db import _misc
 from ._db import huri as _huri
 from ._db import signor as _signor
+from ._db import phosphosignor as _phosphosignor
 
 """
 Access to generic networks from databases, files and standard formats.
@@ -96,6 +98,17 @@ def phosphosite(
     return Universe(df, name = 'phosphosite')
 
 
+def phosphosignor(path=None, **kwargs) -> Universe:
+    """Load SIGNOR phosphorylation evidence as activity or phosphosite edges.
+
+    See :func:`neko.inputs._db.phosphosignor.phosphosignor` for representation,
+    effect-scope, identifier and optional score parameters. A local rich SIGNOR
+    TSV or DataFrame allows fully offline loading. Adapter diagnostics and node
+    aliases are available in ``interactions.attrs``.
+    """
+    return Universe(_phosphosignor.phosphosignor(path, **kwargs), name='PhosphoSIGNOR')
+
+
 def huri(dataset: str = 'HI-union') -> Universe:
 
     df = _huri.huri(dataset)
@@ -109,12 +122,24 @@ class Universe:
     def __init__(
             self,
             resources: Literal['omnipath'] | pd.DataFrame = None,
+            *,
+            merge_effects: bool = False,
             **param
         ):
         """
         Load and preprocess a generic network from databases or files.
+
+        ``merge_effects=True`` unions evidence for each directed pair across
+        supplied resources. Opposing known signs remain bimodal, while unknown
+        effects do not override known evidence. Align endpoint naming first;
+        complex membership mixed with signed regulation is rejected. Both
+        modes preserve node labels and aliases, rejecting conflicting aliases
+        rather than guessing. The default retains row concatenation.
         """
 
+        if not isinstance(merge_effects, bool):
+            raise TypeError('merge_effects must be a boolean.')
+        self._merge_effects = merge_effects
         self._resources = {}
         self._directed = {}
         self._resource = resources
@@ -173,8 +198,7 @@ class Universe:
                 self.add_resources(
                     resource,
                     directed = directed[name],
-                    name = name,
-                    **param,
+                    **{**param, 'name': name},
                 )
 
         elif isinstance(resources, Iterable):
@@ -187,7 +211,7 @@ class Universe:
 
             for r, d, n in zip(resources, directed, names):
 
-                self.add_resources(r, directed = d, name = n, **param)
+                self.add_resources(r, directed = d, **{**param, 'name': n})
 
 
     @staticmethod
@@ -263,12 +287,46 @@ class Universe:
 
             return
 
+        frames = []
         for res in resources:
             df = self._resources[res]
+            frames.append(df)
             self.interactions = (
                 df.copy()
                 if self.interactions is None else
                 self.merge(self.interactions, df)
+            )
+
+        if self._merge_effects:
+            self.interactions = _misc.aggregate_interactions(self.interactions)
+
+        # pandas drops differing attrs during concatenation. Node identity is
+        # needed in both modes, independently of the sign-aggregation policy.
+        if len(frames) > 1 or self._merge_effects:
+            labels, aliases = {}, {}
+            reports = []
+            for frame in frames:
+                attrs = frame.attrs
+                for identifier, label in attrs.get('node_labels', {}).items():
+                    if identifier in labels and labels[identifier] != label:
+                        labels[identifier] = identifier
+                    else:
+                        labels[identifier] = label
+                for alias, identifier in attrs.get('node_aliases', {}).items():
+                    if alias in aliases and aliases[alias] != identifier:
+                        raise ValueError(
+                            'Conflicting resource aliases; align endpoint '
+                            'naming before combining resources. '
+                            f'Ambiguous alias: {alias!r}.',
+                        )
+                    aliases[alias] = identifier
+                reports.append(copy.deepcopy({
+                    key: value for key, value in attrs.items()
+                    if key not in {'node_labels', 'node_aliases'}
+                }))
+            self.interactions.attrs.update(
+                node_labels=labels, node_aliases=aliases,
+                resource_reports=reports,
             )
 
         self.interactions.reset_index(drop=True, inplace=True)

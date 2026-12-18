@@ -92,10 +92,15 @@ def connect_subgroup(network, group, maxlen: int = 1, only_signed: bool = False,
     """
     Connect all nodes in a subgroup by finding paths between all pairs and adding them to the network.
     """
-    if not network.check_gene_list_format(group):
-        uniprot_gene_list = group
-    else:
-        uniprot_gene_list = [network.mapping_node_identifier(i)[2] for i in group]
+    # Identifier resolution and path construction both iterate over the group.
+    group = list(group)
+    # A canonical protein from one provider must not prevent resolution of a
+    # site alias from another. Classify and resolve each identifier separately.
+    uniprot_gene_list = [
+        network.mapping_node_identifier(node)[2]
+        if network.check_gene_list_format([node]) else node
+        for node in group
+    ]
     effective_parameters(network, resolved_group=uniprot_gene_list)
     if len(uniprot_gene_list) == 1:
         print("Number of node insufficient to create connection")

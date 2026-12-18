@@ -19,7 +19,7 @@ NON_PROTEIN_ENTITY_PREFIXES = (
     "URS",
 )
 PHOSPHOSITE_PATTERN = re.compile(
-    r'^(?P<protein>\S+)_(?P<residue>[STY])(?P<position>\d+)$',
+    r'^(?P<protein>\S+)_(?P<residue>[STYH])(?P<position>\d+)$',
     re.IGNORECASE,
 )
 

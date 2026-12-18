@@ -1,7 +1,87 @@
 from typing import TYPE_CHECKING
+import copy
 
 import numpy as np
 import pandas as pd
+
+
+def aggregate_interactions(table: pd.DataFrame) -> pd.DataFrame:
+    """Union signed evidence per pair without a first-row sign choice.
+
+    Unknown effects supply no sign vote. Conflicts remain bimodal; consensus
+    flags require unopposed known signs. Original evidence is deduplicated
+    without discarding its provider, context, isoform or effect qualifiers.
+    Complex membership and signed regulation cannot share one working edge;
+    reject such pairs rather than discarding their mandatory complex constraint.
+    """
+    columns = [
+        'source', 'target', 'is_directed', 'is_direct', 'is_stimulation',
+        'is_inhibition', 'form_complex', 'consensus_direction',
+        'consensus_stimulation', 'consensus_inhibition', 'type',
+        'references', 'sources', 'curation_effort', 'resource_metadata',
+    ]
+    work = table.copy()
+    work.attrs = {}  # Do not copy provider-wide aliases into every group.
+    for col in ('is_direct', 'is_stimulation', 'is_inhibition', 'form_complex'):
+        work = bool_col(work, col)
+    work = bool_col(work, 'is_directed')
+
+    def join_values(group, column):
+        values = []
+        if column in group:
+            for value in group[column]:
+                if _is_missing(value) or isinstance(value, (bool, np.bool_)):
+                    continue
+                for item in str(value).split(';'):
+                    item = item.strip()
+                    if item and item not in values:
+                        values.append(item)
+        return '; '.join(values) or None
+
+    rows = []
+    for (source, target), group in work.groupby(
+        ['source', 'target'], sort=False, dropna=False,
+    ):
+        positive = bool(group['is_stimulation'].any())
+        negative = bool(group['is_inhibition'].any())
+        complex_formation = bool(group['form_complex'].any())
+        if complex_formation and (positive or negative):
+            raise ValueError(
+                'Cannot merge complex-formation and regulatory evidence for '
+                f'{source!r} -> {target!r}; a single working edge cannot '
+                'preserve both interaction classes.',
+            )
+        evidence = []
+        if 'resource_metadata' in group:
+            for metadata in group['resource_metadata']:
+                if not isinstance(metadata, dict):
+                    continue
+                for item in metadata.get('evidence', [metadata]):
+                    if item not in evidence:
+                        evidence.append(copy.deepcopy(item))
+        providers = list(dict.fromkeys(
+            item['provider'] for item in evidence if item.get('provider')
+        ))
+        rows.append({
+            'source': source, 'target': target,
+            'is_directed': bool(group['is_directed'].all()),
+            'is_direct': bool(group['is_direct'].any()),
+            'is_stimulation': positive, 'is_inhibition': negative,
+            'form_complex': complex_formation,
+            'consensus_direction': bool(group['is_directed'].all()),
+            'consensus_stimulation': positive and not negative,
+            'consensus_inhibition': negative and not positive,
+            **{column: join_values(group, column) for column in (
+                'type', 'references', 'sources', 'curation_effort',
+            )},
+            'resource_metadata': {
+                'provider': providers[0] if len(providers) == 1 else 'combined',
+                'providers': providers, 'evidence': evidence,
+            },
+        })
+    result = pd.DataFrame(rows, columns=columns)
+    result.attrs = copy.deepcopy(table.attrs)
+    return result
 
 
 _TRUE_STRINGS = {'true', 't', 'yes', 'y', '1', '1.0'}

@@ -242,7 +242,7 @@ class Network:
             for node in self.initial_nodes:
                 self.seed_mapping[node] = None
                 if self.add_node(node):
-                    identifiers = mapping_node_identifier(node)
+                    identifiers = self.mapping_node_identifier(node)
                     candidates = {
                         identifier
                         for identifier in (node, *identifiers)
@@ -451,7 +451,7 @@ class Network:
             # output of the function should be None) if it cannot be translated, print an error message but add the
             # node to the network anyway
 
-            complex_string, genesymbol, uniprot = mapping_node_identifier(node)
+            complex_string, genesymbol, uniprot = self.mapping_node_identifier(node)
             if not complex_string and not genesymbol and not uniprot:
                 print("Error: node %s could not be automatically translated" % node)
             # Complexes have a display name but no gene symbol. Keep the
@@ -468,7 +468,7 @@ class Network:
                 [*(self.initial_nodes or []), new_entry["Genesymbol"]]
             ))
             return True
-        complex_string, genesymbol, uniprot = mapping_node_identifier(node)
+        complex_string, genesymbol, uniprot = self.mapping_node_identifier(node)
 
         # The identifier stored in ``Uniprot`` is also the identifier used by
         # resource edges. Prefer the caller's exact identifier when the
@@ -527,7 +527,7 @@ class Network:
         )
 
         if matching_nodes.empty:
-            translated = mapping_node_identifier(node)
+            translated = self.mapping_node_identifier(node)
             identifiers.update(value for value in translated if value is not None)
 
         self.nodes = self.nodes[
@@ -628,14 +628,16 @@ class Network:
                 "References": first.get("references"),
             })
             additions[-1]["Provenance"] = _history.provenance(
-                additions[-1], "resource", self.database_name,
+                {**additions[-1], "resource_metadata": first.get("resource_metadata")},
+                "resource", self.database_name,
             )
             # Retain parallel evidence without changing the established
             # first-row policy for the working effect and References column.
             originals = []
             for _, evidence in group.iterrows():
                 original = _history.provenance({"Effect": check_sign(evidence),
-                                                "References": evidence.get("references")},
+                                                "References": evidence.get("references"),
+                                                "resource_metadata": evidence.get("resource_metadata")},
                                                "resource", self.database_name)["original"]
                 if original not in originals:
                     originals.append(original)
@@ -671,17 +673,17 @@ class Network:
             - None
         """
         # check if node1 and node2 are in genesymbol format or uniprot format
-        if check_gene_list_format([node1]):
-            node1 = mapping_node_identifier(node1)[2]
-        if check_gene_list_format([node2]):
-            node2 = mapping_node_identifier(node2)[2]
+        if self.check_gene_list_format([node1]):
+            node1 = self.mapping_node_identifier(node1)[2]
+        if self.check_gene_list_format([node2]):
+            node2 = self.mapping_node_identifier(node2)[2]
 
         # Remove the edge from the edges DataFrame, if the effect or the nodes are not present, print a warning
         if not self.edges[(self.edges["source"] == node1) & (self.edges["target"] == node2)].empty:
             self.edges = self.edges[~((self.edges["source"] == node1) & (self.edges["target"] == node2))]
         else:
             print("Warning: The edge does not exist in the network, check syntax for ",
-                  mapping_node_identifier(node1)[1], " and ", mapping_node_identifier(node2)[1])
+                  self.mapping_node_identifier(node1)[1], " and ", self.mapping_node_identifier(node2)[1])
         return
 
     @_record_state_operation
@@ -764,10 +766,10 @@ class Network:
         """
 
         # check if node1 and node2 are in genesymbol format or uniprot format
-        if check_gene_list_format([node1]):
-            node1 = mapping_node_identifier(node1)[2]
-        if check_gene_list_format([node2]):
-            node2 = mapping_node_identifier(node2)[2]
+        if self.check_gene_list_format([node1]):
+            node1 = self.mapping_node_identifier(node1)[2]
+        if self.check_gene_list_format([node2]):
+            node2 = self.mapping_node_identifier(node2)[2]
 
         # Check if the nodes exist in the network
         if node1 not in self.nodes["Uniprot"].tolist() or node2 not in self.nodes["Uniprot"].tolist():
@@ -801,9 +803,12 @@ class Network:
         Returns:
             - None
         """
-        # check if node1 and node2 are in genesymbol format or uniprot format
-        if check_gene_list_format(path):
-            path = [mapping_node_identifier(node)[2] for node in path]
+        # A path can mix resource aliases and already canonical identifiers.
+        path = [
+            self.mapping_node_identifier(node)[2]
+            if self.check_gene_list_format([node]) else node
+            for node in path
+        ]
 
         # Iterate through the nodes in the path and remove the edges between them
         for i in range(0, len(path)):
@@ -891,9 +896,9 @@ class Network:
                 effect = determine_effect(interaction[1])
 
                 interactions.append({
-                    "source": mapping_node_identifier(interaction[0])[2] if check_gene_list_format(
+                    "source": self.mapping_node_identifier(interaction[0])[2] if self.check_gene_list_format(
                         [interaction[0]]) else interaction[0],
-                    "target": mapping_node_identifier(interaction[2])[2] if check_gene_list_format(
+                    "target": self.mapping_node_identifier(interaction[2])[2] if self.check_gene_list_format(
                         [interaction[2]]) else interaction[2],
                     "Type": interaction[3] if len(interaction) > 3 else None,
                     "Effect": effect,
@@ -1205,7 +1210,7 @@ class Network:
             if identifier in genesymbols:
                 return identifier
 
-            identifiers = mapping_node_identifier(identifier)
+            identifiers = self.mapping_node_identifier(identifier)
             return identifiers[0] or identifiers[1] or identifier
 
         gs_edges = self.edges.copy()
@@ -1627,9 +1632,30 @@ class Network:
         return check_sign(edge, consensus_only)
 
     def check_gene_list_format(self, genes):
+        genes = list(genes)
+        attrs = getattr(getattr(self, 'resources', None), 'attrs', {})
+        labels = attrs.get('node_labels', {})
+        aliases = attrs.get('node_aliases', {})
+        if labels or aliases:
+            # Protein services cannot classify resource-specific site aliases.
+            genes = [
+                node for node in genes
+                if node not in labels and node not in aliases
+            ]
+            if not genes:
+                return True
         return check_gene_list_format(genes)
 
     def mapping_node_identifier(self, node):
+        # Adapters can supply stable identities and aliases (including site
+        # states) without teaching protein services about non-protein nodes.
+        attrs = getattr(getattr(self, 'resources', None), 'attrs', {})
+        labels = attrs.get('node_labels', {})
+        aliases = attrs.get('node_aliases', {})
+        normalized = normalize_phosphosite_identifier(node)
+        canonical = aliases.get(node, aliases.get(normalized, normalized or node))
+        if canonical in labels:
+            return [None, labels[canonical], canonical]
         return mapping_node_identifier(node)
 
     def dfs_algorithm(self,

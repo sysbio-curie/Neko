@@ -14,6 +14,11 @@ class Connections:
 
     def __init__(self, database: pd.DataFrame):
         self.resources = database.copy()
+        # Adapter-wide aliases and diagnostics belong to Network.resources.
+        # Pandas deep-copies attrs into every group/slice; retaining a complete
+        # site lookup here makes neighbour indexing grow quadratically.
+        # Per-edge evidence remains in the resource_metadata column.
+        self.resources.attrs = {}
         self.resource_nodes = set(self.resources['source'].dropna())
         self.resource_nodes.update(self.resources['target'].dropna())
         self._edge_positions = defaultdict(list)

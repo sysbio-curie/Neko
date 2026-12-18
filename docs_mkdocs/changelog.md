@@ -9,6 +9,48 @@ developed backend rewrite.
 
 ---
 
+## Unreleased
+
+### Added
+
+- `neko.inputs.phosphosignor()` supports protein-level and explicit phosphosite
+  views of SIGNOR phosphorylation/dephosphorylation evidence, optional cached
+  scores, local input, source qualifiers, site aliases and exclusion diagnostics.
+- Resource evidence metadata is preserved through network construction,
+  history and export companions. Histidine site identifiers are recognized.
+- `export_bnet(strict=True)` rejects unsigned or unsupported interactions.
+  BNet companions record the existing Boolean rule assumptions.
+- `Universe(..., merge_effects=True)` explicitly unions signs and provider
+  evidence across aligned resources. Conflicts remain bimodal and ambiguous
+  endpoint aliases are rejected.
+- Tutorial 5 compares PSP and PhosphoSIGNOR on the same cell-cycle example,
+  combines source evidence and demonstrates candidate Boolean export. Local
+  and documentation notebook copies use the same workflow.
+
+### Fixed
+
+- PSP kinase-to-phosphorylated-site edges are positive regardless of whether
+  that site's phosphorylation activates or inhibits its host protein. Unknown
+  site consequences no longer discard known kinase events; conflicting PSP
+  activity annotations and their original evidence are preserved.
+- Named resource lists/dictionaries can be loaded into a `Universe` without
+  passing duplicate `name` arguments to recursive resource loading.
+- Resource concatenation preserves node labels and site aliases independently
+  of effect aggregation; conflicting aliases are rejected in both modes.
+- Subgroup connection and path removal resolve mixed-provider aliases per node
+  without sending known site aliases to protein identifier services.
+- Evidence aggregation rejects pairs containing both complex membership and
+  signed regulation instead of losing mandatory complex constraints.
+
+### Compatibility
+
+- PSP resources can now contain additional unsigned site-to-protein effects
+  and kinase links previously filtered out. Use `only_signed=True` during graph
+  construction when a signed subnetwork is required. Corrected signs can change
+  previously exported Boolean rules.
+
+---
+
 ## [1.10.4] – 2026-12-08
 
 ### Added

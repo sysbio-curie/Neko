@@ -49,6 +49,9 @@ EXPORT_SIF = functions_from_source(ROOT / 'neko/_outputs/exports.py',
 
 
 class ParserHarness:
+    mapping_node_identifier = staticmethod(lambda node: [None, node, node])
+    check_gene_list_format = staticmethod(lambda nodes: True)
+
     def __init__(self):
         self.edges = pd.DataFrame(columns=[
             'source', 'target', 'Type', 'Effect', 'References',

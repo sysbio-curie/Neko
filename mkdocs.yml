@@ -120,6 +120,7 @@ nav:
       - "09 · Recreating Famous Pathways": tutorials/9-Recreating_famous_pathways.ipynb
       - "10 · Import & Complete a Network": tutorials/10_Import_and_complete_a_network.ipynb
       - "11 · Network History": tutorials/11_network_history.ipynb
+      - "PhosphoSIGNOR networks": tutorials/phosphosignor.md
   - Connection strategies:
       - Choosing a strategy: strategies/index.md
   - Interaction curation: interaction-curation.md

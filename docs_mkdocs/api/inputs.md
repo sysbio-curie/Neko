@@ -1,8 +1,8 @@
 # Inputs and interaction universes
 
 `Universe` normalizes an interaction source into the DataFrame schema consumed
-by `Network`. Built-in adapters cover OmniPath, SIGNOR, HuRI, and
-PhosphoSitePlus; a custom DataFrame can be supplied directly.
+by `Network`. Built-in adapters cover OmniPath, SIGNOR, HuRI, PhosphoSitePlus,
+and PhosphoSIGNOR; a custom DataFrame can be supplied directly.
 
 ```python
 from neko.inputs import Universe, signor
@@ -14,6 +14,42 @@ custom_resources = Universe(my_interaction_dataframe)
 
 A bare `Universe()` is intentionally empty. Use an explicit resource name when
 data should be loaded.
+
+## Combining phosphorylation evidence
+
+`phosphosite()` keeps kinase → phosphosite edges positive and derives only
+site → protein signs from PSP activity annotations. Missing functional effects
+remain unsigned; conflicting annotations remain bimodal. Original records are
+preserved in `resource_metadata`, including any reported accessions, experiment
+flags and explicit PubMed identifiers.
+
+Align endpoint naming, then opt into sign/evidence aggregation when combining
+providers:
+
+```python
+from neko.inputs import Universe, phosphosite, phosphosignor
+
+psp = phosphosite()
+signor = phosphosignor(
+    representation="phosphosite", identifiers="genesymbol", effect_scope="activity",
+)
+combined = Universe(
+    [psp.interactions, signor.interactions],
+    merge_effects=True,
+    name="PSP + PhosphoSIGNOR",
+)
+```
+
+`merge_effects=True` preserves opposing signs and source metadata instead of
+letting the first resource determine the working sign. It does not infer a
+functional sign from phosphorylation alone, reconcile isoform numbering, or
+choose one source over another. Combined consensus requires unopposed known
+signs. The default `merge_effects=False` retains existing concatenation behavior.
+Both modes preserve node labels and aliases and reject conflicting aliases.
+Evidence aggregation rejects pairs that mix complex membership with signed
+regulation, since one working edge cannot preserve both meanings and their
+Boolean constraints.
+See the [PhosphoSIGNOR tutorial](../tutorials/phosphosignor.md).
 
 ## Custom interaction tables
 
@@ -65,5 +101,9 @@ net = Network(["EGFR", "AKT1"], resources=Universe(table).interactions)
 ::: neko.inputs.signor
 
 ::: neko.inputs.phosphosite
+
+::: neko.inputs.phosphosignor
+
+::: neko.inputs._db.phosphosignor.phosphosignor
 
 ::: neko.inputs.huri

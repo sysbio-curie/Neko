@@ -137,7 +137,7 @@ def provenance(row, origin="unknown", database_name=None):
     existing = row.get("Provenance")
     if isinstance(existing, dict):
         return copy.deepcopy(existing)
-    return {
+    result = {
         "origin": origin,
         "original": {
             "origin": origin,
@@ -147,6 +147,10 @@ def provenance(row, origin="unknown", database_name=None):
         },
         "edits": [],
     }
+    metadata = row.get("resource_metadata")
+    if origin == "resource" and isinstance(metadata, dict):
+        result["original"]["resource_metadata"] = json_value(metadata)
+    return result
 
 
 def merge_provenance(rows):

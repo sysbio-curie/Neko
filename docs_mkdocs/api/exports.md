@@ -34,6 +34,19 @@ exporter.export_sif("my_network.sif")
 inhibition variants. Opposite parallel regulatory edges are normalized to one
 bimodal edge before export. Pass `n=` to cap the number of variants generated.
 
+Use `export_bnet("my_model.bnet", strict=True)` to reject unsigned or
+unsupported interactions before any output is written. The default behavior
+warns about unsigned interactions and omits them from Boolean rules. Selecting
+`only_signed=True` during construction is an explicit way to build a signed
+subnetwork while keeping the full evidence in the input universe.
+
+Exported rules are candidates: activators combine by OR; inhibitors combine
+by OR and override activation; complex members combine by AND. Nodes without
+regulators retain their state. Inhibition-only nodes receive the negation of
+their inhibitors, which assumes baseline activity when inhibitors are absent.
+These choices apply to protein and phosphosite state nodes alike and need
+biological review. Each BNet companion records them as `boolean_assumptions`.
+
 SIGNOR group/context labels and other identifiers containing spaces, `/`, `-`,
 `#`, or `:` are sanitized for BNet output. Export raises `ValueError` if two
 different labels would collapse to the same sanitized identifier. Custom nodes,

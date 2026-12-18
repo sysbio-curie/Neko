@@ -9,7 +9,7 @@ network-construction workflow:
 | [`neko.core.strategies`](strategies.md) | High-level connection and enrichment strategies exposed by `Network` |
 | [`neko._visual.visualize_network.NetworkVisualizer`](visualizer.md) | Render networks with Graphviz or the yFiles widget |
 | [`neko._methods.enrichment_methods.Connections`](connections.md) | Low-level indexed graph searches used by connection strategies |
-| [`neko.inputs`](inputs.md) | `Universe` plus OmniPath, SIGNOR, HuRI, and PhosphoSitePlus adapters |
+| [`neko.inputs`](inputs.md) | `Universe` plus OmniPath, SIGNOR, HuRI, PhosphoSitePlus, and PhosphoSIGNOR adapters |
 | [Identifier mapping](identifiers.md) | Cached UniProt/gene-symbol translation and batched translation |
 | [`compare_networks`](comparison.md) | Shared and unique topology across two networks |
 | [`neko._annotations.gene_ontology.Ontology`](ontology.md) | Gene Ontology utilities and phenotype mapping |
@@ -87,3 +87,12 @@ tyrosine sites are recognized before protein identifier translation, so site
 nodes are never submitted to UniProt. When a resource uses gene symbols as
 edge identifiers, NeKo also keeps those symbols as the graph identifiers to
 ensure kinase-to-site and site-to-protein paths remain searchable.
+
+## PhosphoSIGNOR
+
+`neko.inputs.phosphosignor()` loads a protein-level activity-flow view by default.
+Pass `representation="phosphosite"` to introduce phosphorylated site states.
+Both views derive functional signs from the rich SIGNOR release and retain
+unknown effects. Optional API scores never determine the interaction sign.
+See the [PhosphoSIGNOR tutorial](../tutorials/phosphosignor.md) for offline
+loading, effect filters, site aliases, PSP-compatible identifiers and BNet export.

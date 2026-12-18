@@ -188,6 +188,34 @@ label. ChEBI data are provided by EMBL-EBI under the `Creative Commons
 Attribution 4.0 International license
 <https://www.ebi.ac.uk/chebi/aboutChebiForward.do>`_.
 
+PhosphoSIGNOR
+-------------
+
+The ``phosphosignor()`` adapter offers protein-level causal effects or explicit
+phosphorylated site states. It reuses the rich SIGNOR release and its managed
+cache, preserves unknown effects, and retains original evidence and optional
+PhosphoSIGNOR scores through network history and export companions.
+
+.. code-block:: python
+
+    from neko.inputs import phosphosignor
+    from neko.core.network import Network
+    from neko._outputs.exports import Exports
+
+    resources = phosphosignor(representation="phosphosite")
+    net = Network(["WEE1", "CDC25A", "CDK1_Y15", "CDK1"], resources=resources)
+    net.connect_nodes(only_signed=True)
+    Exports(net).export_bnet("sites.bnet", n=1, strict=True)
+
+The default ``representation="activity"`` uses protein-to-protein effects.
+``effect_scope="activity"`` selects only explicitly activity-qualified evidence.
+A local rich SIGNOR TSV or DataFrame can be supplied as ``path``. Boolean
+rules use NeKo's existing activation/inhibition policy and require review;
+``strict=True`` rejects unsigned edges before export. See the
+`PhosphoSIGNOR tutorial
+<https://sysbio-curie.github.io/Neko/tutorials/phosphosignor/>`_ for data
+provenance, site aliases, exclusions and PSP-compatible identifiers.
+
 Installation
 ------------
 

@@ -92,6 +92,8 @@ def connect_subgroup(network, group, maxlen: int = 1, only_signed: bool = False,
     """
     Connect all nodes in a subgroup by finding paths between all pairs and adding them to the network.
     """
+    # Identifier resolution and path construction both iterate over the group.
+    group = list(group)
     if not network.check_gene_list_format(group):
         uniprot_gene_list = group
     else:
